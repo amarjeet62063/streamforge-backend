@@ -10,11 +10,13 @@ const {
   UpdateUserCoverimage,
   getCurrentUser,
   getUserVideoHistory,
+  UserNameAvailability,
 } = require("../controllers/user.controller");
 const { verifyJWT } = require("../middlewares/auth.middleware");
 const { upload } = require("../middlewares/multer.middlewares");
 
 const userRoute = require("express").Router();
+userRoute.route("/username-availability").get(UserNameAvailability);
 
 userRoute.route("/register").post(
   upload.fields([

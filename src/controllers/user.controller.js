@@ -10,6 +10,7 @@ const ApiResponse = require("../utils/ApiResponce");
 const jwt = require("jsonwebtoken");
 const { default: mongoose } = require("mongoose");
 const cookieOptions = require("../utils/CookieOptions");
+const { hasUsername, addUsername } = require("../utils/usernameBloom");
 
 const genrateAccessTokenAndRefreshTokens = async (userId) => {
   try {
@@ -27,6 +28,48 @@ const genrateAccessTokenAndRefreshTokens = async (userId) => {
     );
   }
 };
+
+exports.UserNameAvailability = asyncHandler(async (req, res) => {
+  const USERNAME_REGEX = /^[a-z0-9._]{3,30}$/;
+
+  const username = req.query.username?.trim().toLowerCase();
+
+  if (!username || !USERNAME_REGEX.test(username)) {
+    return res
+      .status(400)
+      .json(
+        new ApiResponse(
+          400,
+          {},
+          "Username must be 3-30 characters and contain only lowercase letters, numbers, dots, and underscores."
+        )
+      );
+  }
+
+  const usernameMayExist = hasUsername(username);
+
+  if (!usernameMayExist) {
+    return res
+      .status(200)
+      .json(
+        new ApiResponse(200, { isAvailable: true }, "Username is available")
+      );
+  }
+
+  const userExists = await User.exists({ username });
+
+  const isAvailable = !userExists;
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { isAvailable },
+        isAvailable ? "Username is available" : "Username is already taken"
+      )
+    );
+});
 
 exports.registerUser = asyncHandler(async (req, res) => {
   const { fullName, email, userName, password } = req.body;
@@ -85,7 +128,7 @@ exports.registerUser = asyncHandler(async (req, res) => {
   if (!createduser) {
     throw new ApiError(500, "Somthing went wrong while registering the user");
   }
-
+  addUsername(userName?.trim().toLowerCase());
   return res
     .status(201)
     .cookie("accessToken", accessToken, cookieOptions)
